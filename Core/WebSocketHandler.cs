@@ -74,6 +74,12 @@ public class WebSocketHandler
                 return;
             }
 
+            // Extract JWT token if provided and store in context metadata
+            if (!string.IsNullOrEmpty(request.Token))
+            {
+                context.Metadata["jwt_token"] = request.Token;
+            }
+
             // Handle special cases
             if (request.Exec == "core.setUserId" && request.Args != null && request.Args.Length > 0)
             {
@@ -102,5 +108,6 @@ public class WebSocketHandler
     {
         public string Exec { get; set; } = string.Empty;
         public JsonElement[]? Args { get; set; }
+        public string? Token { get; set; } // JWT token for authentication
     }
 }

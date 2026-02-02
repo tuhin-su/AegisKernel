@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -65,7 +66,8 @@
             gap: 10px;
         }
 
-        input, select {
+        input,
+        select {
             flex: 1;
             padding: 12px;
             border: 2px solid #e0e0e0;
@@ -122,16 +124,18 @@
         }
     </style>
 </head>
+
 <body>
     <div class="container">
         <h1>🛡️ AegisKernel Test Client</h1>
-        
+
         <div id="status" class="status disconnected">Disconnected</div>
-        
+
         <div class="controls">
             <div class="input-group">
-                <input type="text" id="userId" placeholder="Enter User ID" value="user123">
-                <button onclick="setUserId()">Set User ID</button>
+                <input type="text" id="username" placeholder="Username" value="testuser">
+                <input type="password" id="password" placeholder="Password (min 4 chars)" value="password123">
+                <button onclick="login()">Login</button>
             </div>
 
             <div class="input-group">
@@ -141,17 +145,23 @@
                     <option value="User.UserPackage.SendPrivateMessage">Send Private Message</option>
                     <option value="User.UserPackage.NotifyGroup">Notify Group</option>
                 </select>
-                <button onclick="callMethod()">Execute</button>
+                <button onclick="callMethod()">Execute (Requires Auth)</button>
             </div>
 
             <div class="input-group">
                 <input type="text" id="customArgs" placeholder='Custom args as JSON array: ["arg1", "arg2"]'>
             </div>
+
+            <div style="font-size: 12px; color: #6c757d; padding: 10px; background: #f8f9fa; border-radius: 8px;">
+                <strong>JWT Auth Flow:</strong> Login first to get JWT token. Connection is authenticated. Subsequent
+                [Auth] calls don't need JWT.
+            </div>
         </div>
 
         <div class="messages" id="messages">
             <div class="message">
-                <div>Welcome! Click "Set User ID" to connect and authenticate.</div>
+                <div>Welcome! Click "Login" to authenticate with JWT. After login, connection is authenticated for all
+                    [Auth] protected methods.</div>
                 <div class="timestamp">Ready</div>
             </div>
         </div>
@@ -159,6 +169,7 @@
 
     <script>
         let ws = null;
+        let jwtToken = null;
 
         function connect() {
             ws = new WebSocket('ws://localhost:5000/ws');
@@ -180,27 +191,36 @@
 
             ws.onmessage = (event) => {
                 const response = JSON.parse(event.data);
+
+                // Store JWT token from login response
+                if (response.success && response.data && response.data.token) {
+                    jwtToken = response.data.token;
+                    addMessage('✓ JWT Token received and stored! Connection authenticated.', 'success');
+                }
+
                 addMessage(JSON.stringify(response, null, 2), response.success ? 'success' : 'error');
             };
         }
 
-        function setUserId() {
-            const userId = document.getElementById('userId').value;
-            if (!userId) {
-                alert('Please enter a user ID');
+        function login() {
+            const username = document.getElementById('username').value;
+            const password = document.getElementById('password').value;
+
+            if (!username || !password) {
+                alert('Please enter username and password');
                 return;
             }
 
             send({
-                exec: "core.setUserId",
-                args: [userId]
+                exec: "User.UserPackage.Login",
+                args: [username, password]
             });
         }
 
         function callMethod() {
             const method = document.getElementById('methodSelect').value;
             const argsInput = document.getElementById('customArgs').value;
-            
+
             let args = [];
             if (argsInput) {
                 try {
@@ -220,10 +240,17 @@
                 }
             }
 
-            send({
+            // Include JWT token if available (only validated on first [Auth] call)
+            const request = {
                 exec: method,
                 args: args
-            });
+            };
+
+            if (jwtToken) {
+                request.token = jwtToken;
+            }
+
+            send(request);
         }
 
         function send(data) {
@@ -245,15 +272,15 @@
             const messagesDiv = document.getElementById('messages');
             const messageDiv = document.createElement('div');
             messageDiv.className = 'message ' + type;
-            
+
             const contentDiv = document.createElement('div');
             contentDiv.textContent = text;
             contentDiv.style.whiteSpace = 'pre-wrap';
-            
+
             const timestampDiv = document.createElement('div');
             timestampDiv.className = 'timestamp';
             timestampDiv.textContent = new Date().toLocaleTimeString();
-            
+
             messageDiv.appendChild(contentDiv);
             messageDiv.appendChild(timestampDiv);
             messagesDiv.appendChild(messageDiv);
@@ -264,4 +291,5 @@
         connect();
     </script>
 </body>
+
 </html>

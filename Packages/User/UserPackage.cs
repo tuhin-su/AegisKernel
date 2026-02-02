@@ -1,10 +1,62 @@
 using AegisKernel.Core;
 using AegisKernel.Guards;
+using AegisKernel.Adapters.Auth;
 
 namespace AegisKernel.Packages.User;
 
 public class UserPackage : BasePackage
 {
+    // Login method - no guard needed, returns JWT token
+    public async Task<object> Login(string username, string password)
+    {
+        // TODO: Validate credentials against database
+        // For demo purposes, accepting any non-empty credentials
+        if (string.IsNullOrEmpty(username) || string.IsNullOrEmpty(password))
+        {
+            throw new Exception("Username and password are required");
+        }
+
+        // Simulate credential validation
+        // In production, verify against database
+        if (password.Length < 4)
+        {
+            throw new Exception("Invalid credentials");
+        }
+
+        var jwtAdapter = Core.GetAdapter<JwtAdapter>();
+        if (jwtAdapter == null)
+        {
+            throw new Exception("JWT adapter not available");
+        }
+
+        // Generate user ID (in production, get from database)
+        var userId = $"user_{username}";
+
+        // Generate JWT token
+        var additionalClaims = new Dictionary<string, string>
+        {
+            { "username", username },
+            { "role", "user" }
+        };
+        var token = jwtAdapter.GenerateToken(userId, additionalClaims);
+
+        // Authenticate the connection
+        Context.UserId = userId;
+        Context.IsAuthenticated = true;
+        Core.SetUserId(Context.ConnectionId, userId);
+
+        await Task.CompletedTask;
+
+        return new
+        {
+            success = true,
+            token,
+            userId,
+            username,
+            message = "Logged in successfully. Connection is now authenticated."
+        };
+    }
+
     [Auth]
     public async Task<object> GetProfile()
     {
