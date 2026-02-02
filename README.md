@@ -26,6 +26,24 @@ dotnet run
 
 The server will start on `http://localhost:5000`
 
+## 📚 Documentation
+
+**New to AegisKernel?** Check out the comprehensive guides:
+
+- **[📖 Documentation Index](docs/README.md)** - Start here for an overview
+- **[📦 Creating Packages](docs/creating-packages.md)** - Build your application logic
+  - All built-in messaging functions (Send, SendTo, SendGroup, etc.)
+  - Using guards and adapters
+  - Complete code examples
+- **[🔌 Creating Adapters](docs/creating-adapters.md)** - Add reusable services
+  - Database, email, cache, third-party APIs
+  - Configuration management
+  - Lifecycle methods (Initialize, Dispose)
+- **[🛡️ Creating Guards](docs/creating-guards.md)** - Implement security
+  - Authentication and authorization
+  - Rate limiting and validation
+  - Multiple guard examples
+
 ### 2. Connect from Client
 
 ```javascript
@@ -102,106 +120,69 @@ await SendExemptMe(data);
 
 ## Creating Components
 
-### Create a Package
+AegisKernel uses auto-loading for all components. Just create files in the right folders and restart!
 
-1. Create a new class in `Packages/` folder:
+### Quick Reference
+
+**📦 Packages** - Your application logic  
+**Location:** `Packages/` folder | **Extends:** `BasePackage`
 
 ```csharp
-using AegisKernel.Core;
-using AegisKernel.Guards;
-
-namespace AegisKernel.Packages.Chat;
-
 public class ChatPackage : BasePackage
 {
     [Auth]
     public async Task<object> SendMessage(string message)
     {
-        await SendExemptMe(new
-        {
-            type = "chat_message",
-            from = Context.UserId,
-            message
-        });
-
+        await SendExemptMe(new { from = Context.UserId, message });
         return new { success = true };
     }
 }
 ```
 
-2. Client calls it:
-```javascript
-ws.send(JSON.stringify({
-    exec: "Chat.ChatPackage.SendMessage",
-    args: ["Hello everyone!"]
-}));
-```
-
-### Create an Adapter
-
-1. Create a new class in `Adapters/` folder:
+**🔌 Adapters** - Reusable services (DB, mail, cache)  
+**Location:** `Adapters/` folder | **Extends:** `BaseAdapter`
 
 ```csharp
-using AegisKernel.Core;
-
-namespace AegisKernel.Adapters.Mail;
-
 public class MailAdapter : BaseAdapter
 {
     public override async Task Initialize()
     {
-        var smtpHost = Config<string>("Mail:SmtpHost");
-        // Initialize mail client
+        var host = Config<string>("Mail:SmtpHost");
+        // Setup mail client
     }
-
+    
     public async Task SendEmail(string to, string subject, string body)
     {
-        // Send email logic
+        // Send email
     }
 }
 ```
 
-2. Use it in your Package:
-```csharp
-var mailAdapter = Core.GetAdapter<MailAdapter>();
-await mailAdapter.SendEmail("user@example.com", "Subject", "Body");
-```
-
-### Create a Guard
-
-1. Create a new class in `Guards/` folder:
+**🛡️ Guards** - Validation & authorization  
+**Location:** `Guards/` folder | **Extends:** `BaseGuard`
 
 ```csharp
-using AegisKernel.Core;
-
-namespace AegisKernel.Guards;
-
 public class AdminOnly : BaseGuard
 {
     public AdminOnly()
     {
         ErrorMessage = "Admin access required";
     }
-
+    
     public override Task<bool> Execute(ConnectionContext context, AegisCore core)
     {
-        // Check if user is admin
-        var isAdmin = context.UserId == "admin";
-        return Task.FromResult(isAdmin);
+        return Task.FromResult(context.UserId?.StartsWith("admin_") ?? false);
     }
 }
 ```
 
-2. Use it on methods:
-```csharp
-[Auth]
-[AdminOnly]
-public async Task<object> DeleteUser(string userId)
-{
-    // Only authenticated admins can call this
-    return new { success = true };
-}
-```
+### 📖 Detailed Guides
+
+For complete documentation with all built-in functions, examples, and best practices:
+
+- **[Creating Packages Guide](docs/creating-packages.md)** - All messaging functions, guards, adapters
+- **[Creating Adapters Guide](docs/creating-adapters.md)** - Configuration, lifecycle, examples
+- **[Creating Guards Guide](docs/creating-guards.md)** - Auth, rate limiting, custom validation
 
 ## Configuration
 
